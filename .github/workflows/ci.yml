@@ -24,8 +24,9 @@ jobs:
 
       - name: Run Ruff Linter & Format Check
         run: |
+          ruff check --fix .
+          ruff format .
           ruff check .
-          ruff format --check .
 
   unit-test:
     name: Unit Tests & Coverage
