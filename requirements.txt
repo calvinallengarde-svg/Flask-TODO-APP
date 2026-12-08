@@ -1,4 +1,9 @@
 Flask
 Flask-SQLAlchemy
 Werkzeug
+psycopg2-binary
+python-dotenv
+gunicorn
 pytest
+pytest-cov
+ruff
