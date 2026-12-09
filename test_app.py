@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app import create_app, db
+from app.models import Task, User
 
 
 @pytest.fixture
@@ -26,16 +27,15 @@ def test_app_creation():
     assert "profile" in app.blueprints
 
 
-def test_login_and_register_pages_accessible(client):
-    res_login = client.get("/login")
-    assert res_login.status_code in (200, 302)
-
-    res_register = client.get("/register")
-    assert res_register.status_code in (200, 302)
+def test_unauthenticated_redirects(client):
+    assert client.get("/").status_code == 302
+    assert client.post("/add", data={"title": "Test"}).status_code == 302
+    assert client.post("/delete/1").status_code == 302
+    assert client.get("/profile").status_code in (200, 302)
 
 
 def test_full_user_and_tasks_workflow(client):
-    # Register user baru
+    # Register user baru & duplikat
     res_reg = client.post(
         "/register",
         data={"username": "calvin", "password": "secret123"},
@@ -43,21 +43,19 @@ def test_full_user_and_tasks_workflow(client):
     )
     assert res_reg.status_code == 200
 
-    # Register username duplikat
     res_dup = client.post(
         "/register",
         data={"username": "calvin", "password": "secret123"},
     )
     assert res_dup.status_code == 200
 
-    # Login gagal
+    # Login gagal & sukses
     res_bad = client.post(
         "/login",
         data={"username": "calvin", "password": "wrongpassword"},
     )
     assert res_bad.status_code == 200
 
-    # Login sukses
     res_ok = client.post(
         "/login",
         data={"username": "calvin", "password": "secret123"},
@@ -65,21 +63,46 @@ def test_full_user_and_tasks_workflow(client):
     )
     assert res_ok.status_code == 200
 
-    # Akses halaman tasks dan profile setelah login
-    assert client.get("/").status_code in (200, 302)
+    # Buka halaman utama & profile
+    assert client.get("/").status_code == 200
     assert client.get("/profile").status_code in (200, 302)
 
-    # Tambah task baru
-    res_add = client.post(
-        "/add",
-        data={"title": "Selesaikan CI/CD"},
-        follow_redirects=True,
+    # Tambah 2 task
+    assert (
+        client.post(
+            "/add", data={"title": "Task Pertama"}, follow_redirects=True
+        ).status_code
+        == 200
     )
-    assert res_add.status_code in (200, 302, 404)
+    assert (
+        client.post(
+            "/add", data={"title": "Task Kedua"}, follow_redirects=True
+        ).status_code
+        == 200
+    )
+
+    with client.application.app_context():
+        user = User.query.filter_by(username="calvin").first()
+        tasks = Task.query.filter_by(user_id=user.id).all()
+        first_id = tasks[0].id
+        second_id = tasks[1].id
+
+    # Toggle status lengkap: Pending -> Working -> Done -> Pending
+    assert client.post(f"/toggle/{first_id}").status_code == 302
+    assert client.post(f"/toggle/{first_id}").status_code == 302
+    assert client.post(f"/toggle/{first_id}").status_code == 302
+
+    # Hapus task yang ada & task yang tidak ada
+    assert client.post(f"/delete/{first_id}").status_code == 302
+    assert client.post("/delete/99999").status_code == 302
+
+    # Bersihkan sisa task
+    assert client.post("/clear").status_code == 302
+    with client.application.app_context():
+        assert Task.query.filter_by(id=second_id).first() is None
 
     # Logout
-    res_out = client.get("/logout", follow_redirects=True)
-    assert res_out.status_code == 200
+    assert client.get("/logout", follow_redirects=True).status_code == 200
 
 
 def test_webhook_deploy_unauthorized(client):
