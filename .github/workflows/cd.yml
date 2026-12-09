@@ -30,3 +30,18 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/flask-todo-app:latest
             ${{ secrets.DOCKER_USERNAME }}/flask-todo-app:${{ github.sha }}
+
+  deploy:
+    name: Auto-Deploy to PythonAnywhere
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull Latest Code via Webhook
+        run: |
+          curl -f -X POST https://calvinallen.pythonanywhere.com/webhook-deploy \
+            -H "X-Deploy-Token: ${{ secrets.DEPLOY_SECRET }}"
+
+      - name: Reload PythonAnywhere Web App
+        run: |
+          curl -f -X POST https://www.pythonanywhere.com/api/v0/user/Calvinallen/webapps/calvinallen.pythonanywhere.com/reload/ \
+            -H "Authorization: Token ${{ secrets.PA_API_TOKEN }}"

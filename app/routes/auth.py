@@ -1,9 +1,11 @@
-from flask import Blueprint, request, redirect, url_for, flash, render_template, session
+import os
+import subprocess
+from flask import Blueprint, request, redirect, url_for, flash, render_template, session, jsonify
 from app.models import User
 from app import db
 
 auth_bp = Blueprint('auth', __name__)
-    
+
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -21,11 +23,13 @@ def login():
 
     return render_template('login.html')
 
+
 @auth_bp.route('/logout')
 def logout():
     session.pop('user', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('auth.login'))
+
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
@@ -45,3 +49,18 @@ def register():
             flash(f'Welcome, {username}! Registration successful. Please log in.', 'success')
             return redirect(url_for('auth.login'))
     return render_template('register.html')
+
+
+@auth_bp.route('/webhook-deploy', methods=['POST'])
+def webhook_deploy():
+    token = request.headers.get('X-Deploy-Token')
+    if not token or token != os.environ.get('DEPLOY_SECRET'):
+        return jsonify({'status': 'unauthorized'}), 401
+
+    repo_dir = os.path.expanduser('~/Flask-TODO-APP')
+    result = subprocess.run(['git', 'pull', 'origin', 'main'], cwd=repo_dir, capture_output=True, text=True)
+    return jsonify({
+        'status': 'success',
+        'output': result.stdout,
+        'error': result.stderr
+    }), 200
