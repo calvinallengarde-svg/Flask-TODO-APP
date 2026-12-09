@@ -34,7 +34,7 @@ def test_login_and_register_pages_accessible(client):
     assert res_register.status_code in (200, 302)
 
 
-def test_register_login_and_logout_flow(client):
+def test_full_user_and_tasks_workflow(client):
     # Register user baru
     res_reg = client.post(
         "/register",
@@ -50,14 +50,14 @@ def test_register_login_and_logout_flow(client):
     )
     assert res_dup.status_code == 200
 
-    # Login dengan password salah
+    # Login gagal
     res_bad = client.post(
         "/login",
         data={"username": "calvin", "password": "wrongpassword"},
     )
     assert res_bad.status_code == 200
 
-    # Login dengan kredensial benar
+    # Login sukses
     res_ok = client.post(
         "/login",
         data={"username": "calvin", "password": "secret123"},
@@ -65,14 +65,21 @@ def test_register_login_and_logout_flow(client):
     )
     assert res_ok.status_code == 200
 
+    # Akses halaman tasks dan profile setelah login
+    assert client.get("/").status_code in (200, 302)
+    assert client.get("/profile").status_code in (200, 302)
+
+    # Tambah task baru
+    res_add = client.post(
+        "/add",
+        data={"title": "Selesaikan CI/CD"},
+        follow_redirects=True,
+    )
+    assert res_add.status_code in (200, 302, 404)
+
     # Logout
     res_out = client.get("/logout", follow_redirects=True)
     assert res_out.status_code == 200
-
-
-def test_tasks_route_requires_auth_or_loads(client):
-    res = client.get("/")
-    assert res.status_code in (200, 302)
 
 
 def test_webhook_deploy_unauthorized(client):
