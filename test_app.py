@@ -34,6 +34,42 @@ def test_login_and_register_pages_accessible(client):
     assert res_register.status_code in (200, 302)
 
 
+def test_register_login_and_logout_flow(client):
+    # Register user baru
+    res_reg = client.post(
+        "/register",
+        data={"username": "calvin", "password": "secret123"},
+        follow_redirects=True,
+    )
+    assert res_reg.status_code == 200
+
+    # Register username duplikat
+    res_dup = client.post(
+        "/register",
+        data={"username": "calvin", "password": "secret123"},
+    )
+    assert res_dup.status_code == 200
+
+    # Login dengan password salah
+    res_bad = client.post(
+        "/login",
+        data={"username": "calvin", "password": "wrongpassword"},
+    )
+    assert res_bad.status_code == 200
+
+    # Login dengan kredensial benar
+    res_ok = client.post(
+        "/login",
+        data={"username": "calvin", "password": "secret123"},
+        follow_redirects=True,
+    )
+    assert res_ok.status_code == 200
+
+    # Logout
+    res_out = client.get("/logout", follow_redirects=True)
+    assert res_out.status_code == 200
+
+
 def test_tasks_route_requires_auth_or_loads(client):
     res = client.get("/")
     assert res.status_code in (200, 302)
@@ -44,10 +80,23 @@ def test_webhook_deploy_unauthorized(client):
     assert response.status_code == 401
 
 
+def test_webhook_deploy_git_not_found(client, monkeypatch):
+    monkeypatch.setenv("DEPLOY_SECRET", "test-secret")
+    with patch("app.routes.auth.shutil.which", return_value=None):
+        response = client.post(
+            "/webhook-deploy",
+            headers={"X-Deploy-Token": "test-secret"},
+        )
+    assert response.status_code == 500
+
+
 def test_webhook_deploy_authorized(client, monkeypatch):
     monkeypatch.setenv("DEPLOY_SECRET", "test-secret")
     mock_result = MagicMock(stdout="Already up to date.", stderr="")
-    with patch("app.routes.auth.subprocess.run", return_value=mock_result):
+    with (
+        patch("app.routes.auth.shutil.which", return_value="/usr/bin/git"),
+        patch("app.routes.auth.subprocess.run", return_value=mock_result),
+    ):
         response = client.post(
             "/webhook-deploy",
             headers={"X-Deploy-Token": "test-secret"},
