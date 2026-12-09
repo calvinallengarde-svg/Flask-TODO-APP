@@ -72,6 +72,7 @@ def webhook_deploy():
     repo_dir = os.path.expanduser("~/Flask-TODO-APP")
     result = subprocess.run(
         ["git", "pull", "origin", "main"],
+        check=False,
         cwd=repo_dir,
         capture_output=True,
         text=True,
