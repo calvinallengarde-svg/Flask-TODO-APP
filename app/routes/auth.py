@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 
 from flask import (
@@ -69,9 +70,13 @@ def webhook_deploy():
     if not token or token != os.environ.get("DEPLOY_SECRET"):
         return jsonify({"status": "unauthorized"}), 401
 
+    git_bin = shutil.which("git")
+    if not git_bin:
+        return jsonify({"status": "git not found"}), 500
+
     repo_dir = os.path.expanduser("~/Flask-TODO-APP")
     result = subprocess.run(
-        ["git", "pull", "origin", "main"],
+        [git_bin, "pull", "origin", "main"],
         check=False,
         cwd=repo_dir,
         capture_output=True,

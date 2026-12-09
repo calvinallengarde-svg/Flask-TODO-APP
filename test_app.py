@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 from app import create_app, db
@@ -35,3 +37,20 @@ def test_login_and_register_pages_accessible(client):
 def test_tasks_route_requires_auth_or_loads(client):
     res = client.get("/")
     assert res.status_code in (200, 302)
+
+
+def test_webhook_deploy_unauthorized(client):
+    response = client.post("/webhook-deploy")
+    assert response.status_code == 401
+
+
+def test_webhook_deploy_authorized(client, monkeypatch):
+    monkeypatch.setenv("DEPLOY_SECRET", "test-secret")
+    mock_result = MagicMock(stdout="Already up to date.", stderr="")
+    with patch("app.routes.auth.subprocess.run", return_value=mock_result):
+        response = client.post(
+            "/webhook-deploy",
+            headers={"X-Deploy-Token": "test-secret"},
+        )
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "success"
