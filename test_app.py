@@ -94,12 +94,34 @@ def test_full_user_and_tasks_workflow(client):
         assert tasks[0].deadline == "2026-12-25"
         assert tasks[1].deadline is None
 
-    # Cek halaman viewer /database saat sudah login
+    # Cek akses /database: ditolak untuk user non-admin (calvin)
+    res_db_denied = client.get("/database", follow_redirects=True)
+    assert res_db_denied.status_code == 200
+    assert b"Access denied" in res_db_denied.data
+
+    # Logout user biasa, lalu login sebagai admin (calvinallen) untuk cek /database
+    client.get("/logout")
+    client.post(
+        "/register",
+        data={"username": "calvinallen", "password": "secret123"},
+    )
+    client.post(
+        "/login",
+        data={"username": "calvinallen", "password": "secret123"},
+    )
+
     res_db = client.get("/database")
     assert res_db.status_code == 200
     assert b"Task Pertama" in res_db.data
     assert b"2026-12-25" in res_db.data
     assert b"calvin" in res_db.data
+
+    # Login kembali sebagai user biasa (calvin) untuk melanjutkan uji hapus & clear
+    client.get("/logout")
+    client.post(
+        "/login",
+        data={"username": "calvin", "password": "secret123"},
+    )
 
     # Toggle status lengkap: Pending -> Working -> Done -> Pending
     assert client.post(f"/toggle/{first_id}").status_code == 302

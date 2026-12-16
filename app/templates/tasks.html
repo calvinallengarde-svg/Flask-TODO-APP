@@ -3,7 +3,9 @@
 <div class="welcome-bar">
   <span class="profile-circle">{{ session['user'][0]|upper }}</span>
   <span class="welcome-message">Welcome, {{ session['user'] }}!</span>
+  {% if is_admin %}
   <a href="{{ url_for('tasks.view_database') }}" class="btn-small" style="margin-left: auto;">View Database</a>
+  {% endif %}
 </div>
 {% endif %}
 

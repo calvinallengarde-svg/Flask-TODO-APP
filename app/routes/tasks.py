@@ -6,6 +6,13 @@ from app.models import Task, User
 
 tasks_bp = Blueprint("tasks", __name__)
 
+ADMIN_USERS = {"calvinallen", "admin"}
+
+
+def is_admin_user():
+    username = session.get("user", "")
+    return username.lower() in ADMIN_USERS
+
 
 def ensure_deadline_column():
     inspector = inspect(db.engine)
@@ -27,7 +34,7 @@ def view_tasks():
         flash("User not found. Please log in again.", "error")
         return redirect(url_for("auth.logout"))
     tasks = Task.query.filter_by(user_id=user.id).all()
-    return render_template("tasks.html", tasks=tasks)
+    return render_template("tasks.html", tasks=tasks, is_admin=is_admin_user())
 
 
 @tasks_bp.route("/add", methods=["POST"])
@@ -56,6 +63,10 @@ def add_task():
 def view_database():
     if "user" not in session:
         return redirect(url_for("auth.login"))
+
+    if not is_admin_user():
+        flash("Access denied. Admin privileges required.", "error")
+        return redirect(url_for("tasks.view_tasks"))
 
     ensure_deadline_column()
     users = User.query.all()
