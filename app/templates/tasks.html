@@ -3,6 +3,7 @@
 <div class="welcome-bar">
   <span class="profile-circle">{{ session['user'][0]|upper }}</span>
   <span class="welcome-message">Welcome, {{ session['user'] }}!</span>
+  <a href="{{ url_for('tasks.view_database') }}" class="btn-small" style="margin-left: auto;">View Database</a>
 </div>
 {% endif %}
 
@@ -14,6 +15,7 @@
     class="task-form"
   >
     <input type="text" name="title" placeholder="New Task" required />
+    <input type="date" name="deadline" aria-label="Deadline" />
     <button type="submit" class="btn">Add Task</button>
   </form>
 
@@ -27,6 +29,7 @@
       <tr>
         <th>Task No.</th>
         <th>Task</th>
+        <th>Deadline</th>
         <th>Status</th>
         <th>Change</th>
         <th>Delete</th>
@@ -37,6 +40,7 @@
       <tr>
         <td>{{ loop.index }}</td>
         <td>{{ task.title }}</td>
+        <td>{{ task.deadline or '-' }}</td>
         <td>
           <span class="badge {{ task.status|lower }}">{{ task.status }}</span>
         </td>

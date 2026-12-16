@@ -1,7 +1,3 @@
-# It's a python class that represents a table in the database
-# ex task_name, task_id, task_status = person, completed, etc.
-
-
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
@@ -11,6 +7,7 @@ class Task(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="Pending")
+    deadline = db.Column(db.String(20), nullable=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
 
 

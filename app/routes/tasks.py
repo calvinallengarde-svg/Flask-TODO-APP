@@ -1,4 +1,5 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from sqlalchemy import inspect, text
 
 from app import db
 from app.models import Task, User
@@ -6,14 +7,24 @@ from app.models import Task, User
 tasks_bp = Blueprint("tasks", __name__)
 
 
+def ensure_deadline_column():
+    inspector = inspect(db.engine)
+    if "task" in inspector.get_table_names():
+        columns = [col["name"] for col in inspector.get_columns("task")]
+        if "deadline" not in columns:
+            with db.engine.begin() as conn:
+                conn.execute(text("ALTER TABLE task ADD COLUMN deadline VARCHAR(20)"))
+
+
 @tasks_bp.route("/")
 def view_tasks():
     if "user" not in session:
         return redirect(url_for("auth.login"))
 
+    ensure_deadline_column()
     user = User.query.filter_by(username=session["user"]).first()
     if not user:
-        flash("User not fould. Please log in again.", "error")
+        flash("User not found. Please log in again.", "error")
         return redirect(url_for("auth.logout"))
     tasks = Task.query.filter_by(user_id=user.id).all()
     return render_template("tasks.html", tasks=tasks)
@@ -24,14 +35,32 @@ def add_task():
     if "user" not in session:
         return redirect(url_for("auth.login"))
 
+    ensure_deadline_column()
     title = request.form.get("title")
+    deadline = request.form.get("deadline") or None
     if title:
         user = User.query.filter_by(username=session["user"]).first()
-        new_task = Task(title=title, status="Pending", user_id=user.id)
+        new_task = Task(
+            title=title,
+            status="Pending",
+            deadline=deadline,
+            user_id=user.id,
+        )
         db.session.add(new_task)
         db.session.commit()
         flash("Task added successfully!", "success")
     return redirect(url_for("tasks.view_tasks"))
+
+
+@tasks_bp.route("/database")
+def view_database():
+    if "user" not in session:
+        return redirect(url_for("auth.login"))
+
+    ensure_deadline_column()
+    users = User.query.all()
+    tasks = Task.query.all()
+    return render_template("database.html", users=users, tasks=tasks)
 
 
 @tasks_bp.route("/toggle/<int:task_id>", methods=["POST"])
@@ -39,14 +68,12 @@ def toggle_status(task_id):
     user = User.query.filter_by(username=session["user"]).first()
     task = Task.query.filter_by(id=task_id, user_id=user.id).first()
     if task:
-        # Always lower-case for comparison, but set status as title case
         if task.status.lower() == "pending":
             task.status = "Working"
         elif task.status.lower() == "working":
             task.status = "Done"
         else:
             task.status = "Pending"
-        print(f"Task {task.id} new status: {task.status}")  # For debugging
         db.session.commit()
     return redirect(url_for("tasks.view_tasks"))
 
@@ -68,7 +95,6 @@ def delete_task(task_id):
     if not user:
         flash("User not found. Please log in again.", "error")
         return redirect(url_for("auth.logout"))
-    # Ensure only the owner can delete the task
     task = Task.query.filter_by(id=task_id, user_id=user.id).first()
     if task:
         db.session.delete(task)

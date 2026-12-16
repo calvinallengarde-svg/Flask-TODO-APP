@@ -1,0 +1,54 @@
+{% extends 'base.html' %} {% block title %}Database Viewer{% endblock %} {% block content %}
+<div class="tasks-box">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <h2>Production Database Viewer</h2>
+    <a href="{{ url_for('tasks.view_tasks') }}" class="btn-small">Back to Tasks</a>
+  </div>
+
+  <h3>Table: user ({{ users|length }} rows)</h3>
+  <table class="task-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Password Hash (Preview)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.password_hash[:24] }}...</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <br />
+
+  <h3>Table: task ({{ tasks|length }} rows)</h3>
+  <table class="task-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Deadline</th>
+        <th>Status</th>
+        <th>User ID</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in tasks %}
+      <tr>
+        <td>{{ t.id }}</td>
+        <td>{{ t.title }}</td>
+        <td>{{ t.deadline or '-' }}</td>
+        <td><span class="badge {{ t.status|lower }}">{{ t.status }}</span></td>
+        <td>{{ t.user_id }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
