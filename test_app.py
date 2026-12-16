@@ -31,6 +31,7 @@ def test_unauthenticated_redirects(client):
     assert client.get("/").status_code == 302
     assert client.post("/add", data={"title": "Test"}).status_code == 302
     assert client.post("/delete/1").status_code == 302
+    assert client.get("/database").status_code == 302
     assert client.get("/profile").status_code in (200, 302)
 
 
@@ -67,16 +68,20 @@ def test_full_user_and_tasks_workflow(client):
     assert client.get("/").status_code == 200
     assert client.get("/profile").status_code in (200, 302)
 
-    # Tambah 2 task
+    # Tambah 2 task (termasuk fitur deadline)
     assert (
         client.post(
-            "/add", data={"title": "Task Pertama"}, follow_redirects=True
+            "/add",
+            data={"title": "Task Pertama", "deadline": "2026-12-25"},
+            follow_redirects=True,
         ).status_code
         == 200
     )
     assert (
         client.post(
-            "/add", data={"title": "Task Kedua"}, follow_redirects=True
+            "/add",
+            data={"title": "Task Kedua"},
+            follow_redirects=True,
         ).status_code
         == 200
     )
@@ -86,6 +91,15 @@ def test_full_user_and_tasks_workflow(client):
         tasks = Task.query.filter_by(user_id=user.id).all()
         first_id = tasks[0].id
         second_id = tasks[1].id
+        assert tasks[0].deadline == "2026-12-25"
+        assert tasks[1].deadline is None
+
+    # Cek halaman viewer /database saat sudah login
+    res_db = client.get("/database")
+    assert res_db.status_code == 200
+    assert b"Task Pertama" in res_db.data
+    assert b"2026-12-25" in res_db.data
+    assert b"calvin" in res_db.data
 
     # Toggle status lengkap: Pending -> Working -> Done -> Pending
     assert client.post(f"/toggle/{first_id}").status_code == 302
